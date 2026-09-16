@@ -1,3 +1,4 @@
+from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -6,6 +7,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
+from app.auth import get_admin, get_usuario_logado, get_usuario_opcional
 
 @pytest.fixture()
 def db_session():
@@ -24,3 +26,24 @@ def db_session():
     finally:
         session.close()
         Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture()
+def cliente(db_session):
+
+    def get_db_teste():
+        yield db_session
+
+    def usuario_falso():
+        return {"sub": "teste@admin.com", "nome": "Admin teste", "role": "admin"}
+
+
+    app.dependency_overrides[get_db] = get_db_teste
+    app.dependency_overrides[get_usuario_logado] = get_db_teste
+    app.dependency_overrides[get_usuario_opcional] = usuario_falso
+    app.dependency_overrides[get_admin] = usuario_falso
+
+    with TestClient(app) as teste_cliente:
+        yield teste_cliente
+
+    app.dependency_overrides.clear()
